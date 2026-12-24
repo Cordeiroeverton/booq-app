@@ -1,0 +1,14 @@
+node_modules/
+*.sqlite*
+*.zip
+.env*
+*.pem
+*.key
+*.jks
+*.keystore
+390.png
+1360.png
+public/*.jpg
+public/*.png
+public/font.woff2
+public/icons.js
