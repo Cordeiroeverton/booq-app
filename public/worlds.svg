@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 330">
+<defs>
+<linearGradient id="planet" x1="0" x2=".65" y1="0" y2=".9"><stop stop-color="#e9e4ff"/><stop offset=".36" stop-color="#a697ff"/><stop offset="1" stop-color="#4527c7"/></linearGradient>
+<path id="spark" d="M0 -15Q1 -1 12 0Q1 1 0 15Q-1 1 -12 0Q-1 -1 0 -15" fill="#f5f4fa"/>
+</defs>
+<g fill="none" stroke="#f5f4fa" transform="rotate(-26 275 165)">
+<g opacity=".25"><ellipse cx="275" cy="165" rx="348" ry="110"/><ellipse cx="275" cy="165" rx="410" ry="150"/><ellipse cx="275" cy="165" rx="473" ry="194"/></g>
+<ellipse cx="275" cy="165" rx="166" ry="30" opacity=".8"/>
+<circle cx="275" cy="165" r="85" fill="url(#planet)" stroke="none"/>
+<path d="M109 165a166 30 0 0 0 332 0" stroke-width="2"/>
+<path d="M131 165a144 22 0 0 0 288 0" opacity=".6"/>
+</g>
+<use href="#spark" x="130" y="88"/><use href="#spark" x="415" y="188"/><use href="#spark" transform="translate(197 267) scale(.65)"/>
+<circle fill="#C5FA87" cx="390" cy="61" r="10"/><circle fill="url(#planet)" cx="88" cy="186" r="16"/>
+<g fill="white"><circle cx="256" cy="43" r="2"/><circle cx="158" cy="156" r="2"/><circle cx="386" cy="229" r="2"/><circle cx="67" cy="107" r="2"/><circle cx="303" cy="290" r="2"/></g></svg>

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: booq-app
+    runtime: node
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DB_PATH
+        value: /var/data/library.sqlite
+    disk:
+      name: booq-data
+      mountPath: /var/data
+      sizeGB: 1
