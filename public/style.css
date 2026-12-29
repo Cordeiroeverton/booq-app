@@ -669,3 +669,29 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--lime)}
 .hero{background:radial-gradient(ellipse at 100% 0,#8169ff,transparent 64%),linear-gradient(115deg,#4830c4,#6246ea)}
 .hero .btn{letter-spacing:-.25px}
 }
+
+dialog:has(#find){width:min(94%,660px);max-height:88dvh;padding:24px}
+.finder{background:var(--ink);border:1px solid #484854;border-radius:14px;padding:6px 6px 6px 14px;gap:4px}
+.finder:focus-within{border-color:#a897ff}
+.finder input{background:transparent;border:0;outline:none;font-size:16px}
+.finder button{padding:11px 16px;border-radius:9px;background:var(--violet);color:white}
+dialog .shortcuts{margin:16px 0 24px;font-size:14px;color:var(--lime)}
+.shortcuts button+button{color:#cfcbdd}
+#message{font-size:13px;color:#b9b4ca;margin-bottom:7px}
+.match{display:grid;grid-template-columns:78px 1fr;gap:18px;padding:18px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.match .cover{width:100%;margin:0;font-size:12px}
+.match p{margin:3px 0;font-size:14px;color:#dfddec}
+.match small{font-size:12px}
+.choices{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.choices button{font-size:13px;padding:8px 13px;border-radius:18px;background:#373642}
+.choices button:first-child{background:var(--lime);color:var(--ink)}
+.checkEdition{font-size:14px;color:var(--lime)}
+@media(max-width:540px){
+dialog:has(#find){padding:16px}
+.match{grid-template-columns:56px 1fr;gap:12px}
+.choices{margin-left:-68px;padding-top:12px;gap:5px}
+.choices button{font-size:12px;padding:9px}
+dialog .shortcuts{font-size:12px;gap:4px}
+.finder input{padding:10px 5px}
+.finder button{padding:10px}
+}

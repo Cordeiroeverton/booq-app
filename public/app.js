@@ -135,7 +135,7 @@ const book = (id) => db.books.find((b) => b.id === id),
   progress = (p) =>
     `<div class="progress"><div style="width:${Math.min(100, p)}%"></div></div>`;
 function cover(b) {
-  let src = catalog.some((c) => c[3] === b.isbn)
+  let src = Number.isSafeInteger(b.coverId) ? "/api/covers/"+b.coverId : catalog.some((c) => c[3] === b.isbn)
     ? b.isbn + ".jpg"
     : b.isbn
       ? "https://covers.openlibrary.org/b/isbn/" +
@@ -167,7 +167,7 @@ function render() {
       ),
       "go",
       tab,
-    )}</nav><div class="row actions"><button aria-label="Pesquisar" onclick="searchBooks()">${icon("search")}</button><button class="btn" aria-label="Adicionar livro" onclick="edit()">${icon("plus")}<span>Adicionar livro</span></button><button class="avatar" aria-label="Minha conta" title="Minha conta" onclick="account()">${user ? esc(user.email.slice(0, 2).toUpperCase()) : icon("user-round")}</button></div></div>`;
+    )}</nav><div class="row actions"><button aria-label="Pesquisar" onclick="discover()">${icon("search")}</button><button class="btn" aria-label="Adicionar livro" onclick="discover()">${icon("plus")}<span>Adicionar livro</span></button><button class="avatar" aria-label="Minha conta" title="Minha conta" onclick="account()">${user ? esc(user.email.slice(0, 2).toUpperCase()) : icon("user-round")}</button></div></div>`;
   let reading = db.books.filter((b) => b.state === 1),
     b = reading[slide % reading.length],
     g = db.goals.find((g) => g.year === year && !g.unit);
@@ -187,7 +187,7 @@ function render() {
   let stats = `<div class="stats">${metrics.map(([v, l, i], j) => `<div class="metric"><div class="bubble">${icon(i)}</div><div><b>${v}</b><span>${l}</span></div></div>`).join("")}</div>`;
   let hero = b
     ? `<div class="hero">${cover(b)}<div class="info"><div class="row eyebrow">${icon("book-open")} LEITURA ATUAL</div><h2>${esc(b.title)}</h2><p>${esc(b.author)}</p>${progress(pct(b))}<div class="row between caption"><span>${b.pages} de ${b.total} páginas</span><b>${pct(b)}%</b></div><div class="row"><button class="btn" onclick="record(${b.id})">${icon("plus")}Registrar leitura</button><button class="glass" aria-label="Cronômetro" title="Cronômetro" onclick="timer(${b.id})">${icon("timer")}</button></div></div>${reading.length > 1 ? `<div class="row arrows">${[-1, 1].map((d) => `<button class="round" aria-label="${d < 0 ? "Anterior" : "Próximo"}" onclick="slide+=${reading.length + d};render()">${icon("chevron-" + (d < 0 ? "left" : "right"))}</button>`).join("")}</div>` : ""}</div>`
-    : `<div class="hero"><div><h2>Qual é a próxima leitura?</h2><p>Escolha um livro para começar.</p><br><button class="btn" onclick="edit()">Adicionar livro</button></div></div>`;
+    : `<div class="hero"><div><h2>Qual é a próxima leitura?</h2><p>Escolha um livro para começar.</p><br><button class="btn" onclick="discover()">Adicionar livro</button></div></div>`;
   let years = Array.from(
     {
       length: Math.max(
@@ -305,10 +305,10 @@ const opts = (a, k) =>
         `<option value="${i}" ${i === k ? "selected" : ""}>${x}</option>`,
     )
     .join("");
-function edit(id) {
-  let b = book(id) || { state: 1, owned: true };
+function edit(id, preset) {
+  let b = preset || book(id) || { state: 1, owned: true };
   pop(
-    b.title ? "Editar livro" : "Adicionar livro",
+    id != null ? "Editar livro" : preset ? "Confirmar livro" : "Adicionar livro",
     `<form onsubmit="event.preventDefault();putBook(this,${id})"><label>ISBN</label><div class="row"><input name="isbn" value="${esc(b.isbn)}" placeholder="ISBN-10 ou ISBN-13"><button type="button" class="link" style="width:auto;margin:0" onclick="lookup(this.form)">Buscar</button></div><small id="hint"></small><label>Título</label><input name="titleText" required maxlength="180" value="${esc(b.title)}"><label>Autor</label><input name="author" required value="${esc(b.author)}"><label>Páginas</label><input type="number" name="total" required min="${b.pages || 1}" max="999999" value="${esc(b.total)}"><label>Formato</label><select name="format">${opts(formats, b.format)}</select><label>Situação</label><select name="state" ${b.state === 3 ? "disabled" : ""} onchange="this.form.owned.checked=this.value!=4">${opts(states, b.state).replace('<option value="0"', '<option hidden value="0"')}</select><label><input type="checkbox" name="owned" style="width:auto" ${b.owned ? "checked" : ""}> Tenho este livro</label><label>Data de conclusão (se lido)</label><input type="date" name="day" min="${latest(id)}" max="${date()}" value="${db.logs.find((l) => l.id === id && l.done)?.date || date()}" required><button class="btn">Salvar livro</button></form>`,
   );
 }
@@ -395,6 +395,7 @@ function putBook(f, id) {
     format: +f.format.value,
     state: +f.state.value,
     owned: f.owned.checked,
+    coverId: Number(f.dataset.coverId) || (isbn(f) === b.isbn ? b.coverId : undefined),
     isbn: isbn(f),
   });
   if (b.state === 3) {
@@ -563,3 +564,108 @@ init().catch((e) => {
   $("main").textContent =
     "Não foi possível abrir a biblioteca. Recarregue a página.";
 });
+
+const normalizeTitle = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function discover(initial="") {
+  pop("Buscar livros", `
+    <form id="find"><div class="row finder">${icon("search")}
+      <input type="search" maxlength="140" aria-label="Título do livro" placeholder="Digite o título do livro" autofocus>
+      <button>Buscar</button></div></form>
+    <div class="row between shortcuts">
+      <button id="manual">${icon("plus")} Cadastro manual</button>
+      <button onclick="searchBooks()">Buscar na estante</button>
+    </div>
+    <div id="message" role="status"></div><div id="matches"></div>`);
+  const form=$("#find"), field=$("#find input"), message=$("#message"), results=$("#matches");
+  let debounce, controller;
+  field.value=initial;
+  field.focus();
+  $("#manual").onclick=()=>edit();
+  const local=catalog.map(([title,author,total,isbn])=>({title,author,total,isbn}));
+  function show(items) {
+    results.replaceChildren();
+    const seen=new Set();
+    for (const item of items) {
+      const b={...item,isbn:valid(item.isbn)?item.isbn:""};
+      const key=b.isbn || [normalizeTitle(b.title),normalizeTitle(b.author)].join("|");
+      if(seen.has(key)) continue;
+      seen.add(key);
+      const existing=db.books.find(x=>b.isbn && x.isbn ? x.isbn===b.isbn :
+        normalizeTitle(x.title)===normalizeTitle(b.title) && normalizeTitle(x.author)===normalizeTitle(b.author));
+      const row=document.createElement("article");
+      row.className="match";
+      const details=[b.edition,b.total?(b.estimated?"≈ ":"")+b.total+" pág.":"",b.source].filter(Boolean);
+      row.innerHTML=cover(b)+`<div><h3>${esc(b.title)}</h3><p>${esc(b.author || "Autor não informado")}</p>
+        <small>${esc(details.join(" · "))}</small><div class="choices"></div></div>`;
+      const action=(label,fn)=>{
+        const button=document.createElement("button");
+        button.textContent=label;
+        button.onclick=fn;
+        row.querySelector(".choices").append(button);
+      };
+      if(existing) {
+        action(states[existing.state]+" · Ver livro",()=>detail(existing.id));
+      }
+      for(const [state,label] of [[5,"Na estante"],[3,"Já li"],[2,"Quero ler"]]){
+        if(existing && (existing.state===state || existing.state===3 || existing.state===1)) continue;
+        action(label,()=>{
+          const target=existing || b;
+          edit(existing?.id,{...target,state,owned:state===5 || !!existing?.owned});
+          const f=$("dialog form");
+          f.state.value=state;
+          f.owned.checked=state===5 || !!existing?.owned;
+          if(!existing && b.coverId) f.dataset.coverId=b.coverId;
+          const note=document.createElement("p");
+          note.className="checkEdition";
+          note.textContent=(b.estimated && !existing?"Confira as páginas da sua edição. O catálogo fornece uma estimativa. ":"")+
+            (state===3?"Confirme a data de conclusão para o resumo anual.":"");
+          f.prepend(note);
+          const back=document.createElement("button");
+          back.type="button";back.className="link";back.textContent="Voltar aos resultados";
+          back.onclick=()=>discover(field.value);
+          f.append(back);
+          f.day.required=state===3;
+          f.state.addEventListener("change",()=>{f.day.required=f.state.value==="3"});
+          f.onsubmit=e=>{
+            e.preventDefault();
+            if(!f.reportValidity())return;
+            tab=1;
+            if (isbn(f) && !valid(isbn(f))) return alert("Confira o ISBN.");
+            f.querySelector(".btn").disabled=true;
+            putBook(f,existing?.id);
+          };
+          dlg.scrollTop=0;
+        });
+      }
+      results.append(row);
+    }
+  }
+  function update(immediate=false) {
+    clearTimeout(debounce);
+    controller?.abort();
+    const title=field.value.trim();
+    const matches=local.filter(b=>normalizeTitle(b.title).includes(normalizeTitle(title)));
+    show(title?matches:local.slice(0,3));
+    message.textContent=title?"Buscando nos catálogos…":"Sugestões para sua estante";
+    if(!title)return;
+    const request=controller=new AbortController();
+    debounce=setTimeout(async()=>{
+      if(!form.isConnected)return;
+      try {
+        const r=await fetch("/api/books?title="+encodeURIComponent(title),{signal:request.signal});
+        if(!r.ok)throw Error();
+        const {books,partial}=await r.json();
+        if(request.signal.aborted || !form.isConnected)return;
+        show([...matches,...books]);
+        const n=results.childElementCount;
+        message.textContent=(n?n+(n===1?" resultado":" resultados"):"Nenhum título encontrado. Tente outro nome ou cadastre manualmente.")+
+          (partial?" · Um catálogo está indisponível.":"");
+      } catch {
+        if(!request.signal.aborted)message.textContent="Busca online indisponível. Tente novamente ou use o cadastro manual.";
+      }
+    },immediate?0:550);
+  }
+  form.onsubmit=e=>{e.preventDefault();update(true)};
+  field.oninput=()=>update();
+  update(!!initial);
+}

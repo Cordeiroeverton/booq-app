@@ -9,6 +9,7 @@ db.exec(
   "CREATE TABLE IF NOT EXISTS users(email PRIMARY KEY, salt, hash, data, version INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS sessions(id PRIMARY KEY,email,expires)",
 );
 app.use(express.static("public"), express.json({ limit: "2mb" }));
+require("./catalog.cjs")(app, rateLimit);
 app.post(
   "/account",
   rateLimit({ windowMs: 60000, limit: 15 }),
@@ -79,4 +80,4 @@ app.put("/data", (q, r) => {
   );
   r.sendStatus(200);
 });
-app.listen(process.env.PORT || 3000, "0.0.0.0");
+app.listen(process.env.PORT || 3000, process.env.RENDER === "true" ? "0.0.0.0" : "127.0.0.1");

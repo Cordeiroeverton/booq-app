@@ -36,6 +36,7 @@ const { chromium } = require("playwright");
   }
   await login(true);
   await p.click(".actions .btn");
+  await p.click("#manual");
   await p.fill("[name=isbn]", "9788595084742");
   await p.click("dialog .link");
   await p.click("dialog .btn");
