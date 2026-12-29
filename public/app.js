@@ -186,7 +186,7 @@ function render() {
   ];
   let stats = `<div class="stats">${metrics.map(([v, l, i], j) => `<div class="metric"><div class="bubble">${icon(i)}</div><div><b>${v}</b><span>${l}</span></div></div>`).join("")}</div>`;
   let hero = b
-    ? `<div class="hero">${cover(b)}<div class="info"><div class="row eyebrow">${icon("book-open")} LEITURA ATUAL</div><h2>${esc(b.title)}</h2><p>${esc(b.author)}</p>${progress(pct(b))}<div class="row between caption"><span>${b.pages} de ${b.total} páginas</span><b>${pct(b)}%</b></div><div class="row"><button class="btn" onclick="record(${b.id})">${icon("plus")}Registrar leitura</button><button class="glass" aria-label="Cronômetro" title="Cronômetro" onclick="timer(${b.id})">${icon("timer")}</button></div></div>${reading.length > 1 ? `<div class="row arrows">${[-1, 1].map((d) => `<button class="round" aria-label="${d < 0 ? "Anterior" : "Próximo"}" onclick="slide+=${reading.length + d};render()">${icon("chevron-" + (d < 0 ? "left" : "right"))}</button>`).join("")}</div>` : ""}</div>`
+    ? `<div class="hero">${cover(b)}<div class="info"><div class="row eyebrow">${icon("book-open")} LEITURA ATUAL</div><h2>${esc(b.title)}</h2><p>${esc(b.author)}</p>${progress(pct(b))}<div class="row between caption"><span>${b.pages} de ${b.estimated?"≈ ":""}${b.total} páginas</span><b>${pct(b)}%</b></div><div class="row"><button class="btn" onclick="record(${b.id})">${icon("plus")}Registrar leitura</button><button class="glass" aria-label="Cronômetro" title="Cronômetro" onclick="timer(${b.id})">${icon("timer")}</button></div></div>${reading.length > 1 ? `<div class="row arrows">${[-1, 1].map((d) => `<button class="round" aria-label="${d < 0 ? "Anterior" : "Próximo"}" onclick="slide+=${reading.length + d};render()">${icon("chevron-" + (d < 0 ? "left" : "right"))}</button>`).join("")}</div>` : ""}</div>`
     : `<div class="hero"><div><h2>Qual é a próxima leitura?</h2><p>Escolha um livro para começar.</p><br><button class="btn" onclick="discover()">Adicionar livro</button></div></div>`;
   let years = Array.from(
     {
@@ -236,7 +236,7 @@ function grid() {
 }
 function cards(a) {
   return a.length
-    ? `<div class="grid">${a.map((b) => `<button class="book" onclick="detail(${b.id})">${cover(b)}<b>${esc(b.title)}</b><small>${esc(b.author)}</small></button>`).join("")}</div>`
+    ? `<div class="grid">${a.map((b) => `<button class="book" onclick="detail(${b.id})">${cover(b)}<b>${esc(b.title)}</b><small>${esc(b.author)}</small><small>${b.estimated?"≈ ":""}${b.total} páginas</small></button>`).join("")}</div>`
     : '<p class="panel">Nenhum livro encontrado.</p>';
 }
 function report() {
@@ -309,8 +309,30 @@ function edit(id, preset) {
   let b = preset || book(id) || { state: 1, owned: true };
   pop(
     id != null ? "Editar livro" : preset ? "Confirmar livro" : "Adicionar livro",
-    `<form onsubmit="event.preventDefault();putBook(this,${id})"><label>ISBN</label><div class="row"><input name="isbn" value="${esc(b.isbn)}" placeholder="ISBN-10 ou ISBN-13"><button type="button" class="link" style="width:auto;margin:0" onclick="lookup(this.form)">Buscar</button></div><small id="hint"></small><label>Título</label><input name="titleText" required maxlength="180" value="${esc(b.title)}"><label>Autor</label><input name="author" required value="${esc(b.author)}"><label>Páginas</label><input type="number" name="total" required min="${b.pages || 1}" max="999999" value="${esc(b.total)}"><label>Formato</label><select name="format">${opts(formats, b.format)}</select><label>Situação</label><select name="state" ${b.state === 3 ? "disabled" : ""} onchange="this.form.owned.checked=this.value!=4">${opts(states, b.state).replace('<option value="0"', '<option hidden value="0"')}</select><label><input type="checkbox" name="owned" style="width:auto" ${b.owned ? "checked" : ""}> Tenho este livro</label><label>Data de conclusão (se lido)</label><input type="date" name="day" min="${latest(id)}" max="${date()}" value="${db.logs.find((l) => l.id === id && l.done)?.date || date()}" required><button class="btn">Salvar livro</button></form>`,
+    `<form onsubmit="event.preventDefault();putBook(this,${id})"><label>ISBN</label><div class="row"><input name="isbn" value="${esc(b.isbn)}" placeholder="ISBN-10 ou ISBN-13"><button type="button" class="link" style="width:auto;margin:0" onclick="lookup(this.form)">Buscar</button></div><small id="hint"></small><label>Título</label><input name="titleText" required maxlength="180" value="${esc(b.title)}"><label>Autor</label><input name="author" required value="${esc(b.author)}"><label>Páginas</label><input type="number" name="total" required min="${b.pages || 1}" max="999999" value="${esc(b.total)}"><small id="pageHint" role="status"></small><label>Formato</label><select name="format">${opts(formats, b.format)}</select><label>Situação</label><select name="state" ${b.state === 3 ? "disabled" : ""} onchange="this.form.owned.checked=this.value!=4">${opts(states, b.state).replace('<option value="0"', '<option hidden value="0"')}</select><label><input type="checkbox" name="owned" style="width:auto" ${b.owned ? "checked" : ""}> Tenho este livro</label><label>Data de conclusão (se lido)</label><input type="date" name="day" min="${latest(id)}" max="${date()}" value="${db.logs.find((l) => l.id === id && l.done)?.date || date()}" required><button class="btn">Salvar livro</button></form>`,
   );
+  const f=$("dialog form");
+  f.dataset.previousISBN=b.isbn||"";
+  f.dataset.estimated=b.estimated?"yes":"";
+  const hint=$("#pageHint");
+  let pending;
+  f.querySelector(".link").onclick=()=>{clearTimeout(pending);lookup(f)};
+  f.total.oninput=()=>{
+    clearTimeout(pending);
+    f.dataset.estimated="";
+    hint.textContent="";
+    f.dataset.revision=String(1+Number(f.dataset.revision||0));
+    f.querySelector(".btn").disabled=false;
+  };
+  f.isbn.oninput=()=>{
+    clearTimeout(pending);
+    f.dataset.revision=String(1+Number(f.dataset.revision||0));
+    f.querySelector(".btn").disabled=false;
+    hint.textContent="";
+    if(valid(isbn(f))) pending=setTimeout(()=>lookup(f),450);
+  };
+  if(id==null && preset && (!b.total || b.estimated)) lookup(f,b);
+  else if(b.estimated) hint.textContent="Estimativa da obra. Confira sua edição.";
 }
 function isbn(f) {
   return f.isbn.value.toUpperCase().replace(/[\s-]/g, "");
@@ -327,52 +349,51 @@ function valid(s) {
       0
   );
 }
-async function lookup(f) {
-  let s = isbn(f),
-    h = $("#hint");
-  if (!valid(s)) {
-    h.textContent = "Confira o ISBN.";
-    return;
+async function lookup(f,b=null) {
+  if(!f.isConnected)return;
+  const code=isbn(f), hint=f.querySelector("#pageHint"), button=f.querySelector(".btn");
+  const revision=f.dataset.revision=String(1+Number(f.dataset.revision||0));
+  const local=catalog.find(c=>c[3]===code);
+  let key;
+  if(valid(code)) key="isbn="+code;
+  else if(b?.editionKey) key="edition="+encodeURIComponent(b.editionKey);
+  else if(b?.volumeId) key="volume="+encodeURIComponent(b.volumeId);
+  else if(!b){hint.textContent="Confira o ISBN.";return}
+  const oldTitle=f.titleText.value,oldAuthor=f.author.value;
+  if(!b && code!==f.dataset.previousISBN){
+    f.total.value="";
+    f.dataset.estimated="";
+    delete f.dataset.coverId;
   }
-  h.textContent = "Buscando…";
+  f.dataset.previousISBN=code;
+  button.disabled=true;
+  hint.textContent="Consultando páginas da edição…";
+  let result;
   try {
-    let c = catalog.find((c) => c[3] === s);
-    if (!c) {
-      try {
-        let v = (
-          await (
-            await fetch(
-              "https://www.googleapis.com/books/v1/volumes?q=isbn:" + s,
-              { signal: AbortSignal.timeout(6500) },
-            )
-          ).json()
-        ).items[0].volumeInfo;
-        c = [v.title, v.authors?.join(", "), v.pageCount];
-      } catch {
-        let v = (
-          await (
-            await fetch(
-              "https://openlibrary.org/api/books?bibkeys=ISBN:" +
-                s +
-                "&format=json&jscmd=data",
-              { signal: AbortSignal.timeout(6500) },
-            )
-          ).json()
-        )["ISBN:" + s];
-        c = [
-          v.title,
-          v.authors?.map((a) => a.name).join(", "),
-          v.number_of_pages,
-        ];
-      }
+    if(local)result={title:local[0],author:local[1],total:local[2]};
+    else if(key){
+      const r=await fetch("/api/edition?"+key,{signal:AbortSignal.timeout(14000)});
+      if(r.ok) result=await r.json();
     }
-    if (s !== isbn(f)) return;
-    f.titleText.value = c[0];
-    f.author.value = c[1] || "";
-    f.total.value = c[2] || "";
-    h.textContent = "Confira os dados da edição.";
-  } catch {
-    h.textContent = "Preencha manualmente. Edição não localizada.";
+  } catch {}
+  if(!f.isConnected || revision!==f.dataset.revision)return;
+  button.disabled=false;
+  if(result?.isbn && valid(result.isbn)){
+    f.isbn.value=result.isbn;
+    f.dataset.previousISBN=result.isbn;
+  }
+  if(!b){
+    if(result?.title && f.titleText.value===oldTitle)f.titleText.value=result.title;
+    if(result?.author && f.author.value===oldAuthor)f.author.value=result.author;
+  }
+  if(result?.total){
+    f.total.value=result.total;
+    f.dataset.estimated="";
+    hint.textContent="Preenchido automaticamente para esta edição.";
+  } else if(f.dataset.estimated){
+    hint.textContent="Estimativa da obra. Confira sua edição.";
+  } else {
+    hint.textContent=f.total.value?"Confira o total da sua edição.":"Catálogo sem contagem disponível. Informe as páginas.";
   }
 }
 function latest(id) {
@@ -392,6 +413,7 @@ function putBook(f, id) {
     title: f.titleText.value.trim(),
     author: f.author.value.trim(),
     total: +f.total.value,
+    estimated: f.dataset.estimated==="yes",
     format: +f.format.value,
     state: +f.state.value,
     owned: f.owned.checked,
@@ -423,7 +445,7 @@ function detail(id) {
   let b = book(id);
   pop(
     b.title,
-    `${cover(b)}<p>${esc(b.author)} · ${formats[b.format]} · ${states[b.state]}</p><p>${b.pages} de ${b.total} páginas · ${pct(b)}%</p>${b.isbn ? "<p>ISBN " + b.isbn + "</p>" : ""}${b.state === 3 ? "" : `<button class="btn" onclick="record(${id})">Registrar leitura</button><button class="btn outline" onclick="timer(${id})">Cronômetro</button>`}<button class="link" onclick="edit(${id})">Editar livro</button><button class="link danger" onclick="removeBook(${id})">Excluir livro</button>`,
+    `${cover(b)}<p>${esc(b.author)} · ${formats[b.format]} · ${states[b.state]}</p><p>${b.pages} de ${b.estimated?"≈ ":""}${b.total} páginas · ${pct(b)}%</p>${b.isbn ? "<p>ISBN " + b.isbn + "</p>" : ""}${b.state === 3 ? "" : `<button class="btn" onclick="record(${id})">Registrar leitura</button><button class="btn outline" onclick="timer(${id})">Cronômetro</button>`}<button class="link" onclick="edit(${id})">Editar livro</button><button class="link danger" onclick="removeBook(${id})">Excluir livro</button>`,
   );
 }
 function removeBook(id) {
@@ -484,7 +506,7 @@ function record(id, seconds = 0, key = "") {
   let b = book(id);
   pop(
     "Registrar leitura",
-    `<p>${esc(b.title)} · ${b.pages} de ${b.total} páginas</p>${key ? "<p>Tempo " + time(seconds) + "</p>" : ""}<form><label>Data da leitura</label><input name="day" type="date" min="${latest(id)}" max="${date()}" value="${date()}" required><label>Como registrar?</label><select name="mode">${opts(["Páginas lidas no dia", "Porcentagem lida no dia", "Página final"], key ? 2 : 0)}</select><label>Quantidade</label><input type="number" min="0.01" step="0.01" name="amount" required><p id="result"></p><button class="btn">Salvar leitura</button></form>`,
+    `<p>${esc(b.title)} · ${b.pages} de ${b.estimated?"≈ ":""}${b.total} páginas</p>${key ? "<p>Tempo " + time(seconds) + "</p>" : ""}<form><label>Data da leitura</label><input name="day" type="date" min="${latest(id)}" max="${date()}" value="${date()}" required><label>Como registrar?</label><select name="mode">${opts(["Páginas lidas no dia", "Porcentagem lida no dia", "Página final"], key ? 2 : 0)}</select><label>Quantidade</label><input type="number" min="0.01" step="0.01" name="amount" required><p id="result"></p><button class="btn">Salvar leitura</button></form>`,
   );
   let f = $("dialog form");
   function pages() {
@@ -617,7 +639,7 @@ function discover(initial="") {
           if(!existing && b.coverId) f.dataset.coverId=b.coverId;
           const note=document.createElement("p");
           note.className="checkEdition";
-          note.textContent=(b.estimated && !existing?"Confira as páginas da sua edição. O catálogo fornece uma estimativa. ":"")+
+          note.textContent=
             (state===3?"Confirme a data de conclusão para o resumo anual.":"");
           f.prepend(note);
           const back=document.createElement("button");
