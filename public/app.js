@@ -266,13 +266,70 @@ function searchBooks() {
     '<form onsubmit="event.preventDefault();go(1);query=this.q.value;dlg.close();render()"><input name="q" placeholder="Título, autor ou ISBN" autofocus required><button class="btn">Pesquisar</button></form>',
   );
 }
-function account(register = false) {
-  pop(
-    user ? "Minha conta" : register ? "Criar conta" : "Entrar",
-    user
-      ? `<p>${esc(user.email)}</p><button class="btn" onclick="logout()">Sair</button>`
-      : `<p>Você está na demonstração. A conta tem uma estante separada, sincronizada entre dispositivos.</p><form onsubmit="event.preventDefault();login(this,${register})"><label>E-mail</label><input name="email" type="email" required><label>Senha</label><input name="password" type="password" required minlength="8" placeholder="Mínimo de 8 caracteres"><button class="btn">${register ? "Criar conta" : "Entrar"}</button></form><button class="link" onclick="account(${!register})">${register ? "Já tenho conta" : "Criar conta"}</button>`,
-  );
+let identityScript;
+function loadGoogle(){
+  if(!identityScript)identityScript=new Promise((resolve,reject)=>{
+    const script=document.createElement("script");
+    script.src="https://accounts.google.com/gsi/client?hl=pt-BR";
+    script.onload=resolve;
+    script.onerror=()=>{identityScript=null;reject(new Error("Google indisponível"))};
+    document.head.append(script);
+  });
+  return identityScript;
+}
+async function showGoogle(register){
+  const area=$("#googleAccount"),status=area.querySelector("small"),slot=area.querySelector("div");
+  const link=!!user;
+  try{
+    const response=await fetch("/auth/google",{cache:"no-store"});
+    if(!response.ok) throw Error();
+    const config=await response.json();
+    if(!area.isConnected)return;
+    if(!config.enabled){
+      area.innerHTML='<details><summary>Continuar com Google · Configurar</summary><p>Para ativar o Google neste servidor, siga o guia GOOGLE.md na pasta do booq. O acesso por e-mail já está disponível.</p></details>';
+      return;
+    }
+    if(config.linked){status.textContent="Conta Google vinculada";return}
+    await loadGoogle();
+    if(!area.isConnected)return;
+    status.textContent=link?"Para vincular, selecione a conta Google com este mesmo e-mail.":"";
+    const googleId=window.google.accounts.id;
+    googleId.initialize({
+      client_id:config.clientId,nonce:config.nonce,ux_mode:"popup",
+      auto_select:false,context:register?"signup":"signin",
+      callback:async({credential})=>{
+        if(!area.isConnected)return;
+        status.textContent="Confirmando sua conta…";
+        try{
+          const response=await fetch("/auth/google",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({credential,link})
+          });
+          if(response.ok){location.reload();return}
+          status.textContent=({
+            403:"Entre com o mesmo e-mail da sua conta booq.",
+            409:link?"Conta já vinculada. Atualize a página.":"Esse e-mail já tem uma estante. Entre com a senha e vincule o Google em Minha conta.",
+            429:"Muitas tentativas. Aguarde um minuto."
+          })[response.status] || "Não foi possível validar o Google. Feche e abra esta janela para tentar de novo.";
+        } catch {status.textContent="Falha de conexão. Tente novamente."}
+      }
+    });
+    googleId.renderButton(slot,{theme:"outline",size:"large",shape:"pill",text:"continue_with",
+      locale:"pt-BR",width:Math.min(380,Math.floor(area.clientWidth))});
+  }catch{status.textContent="Google indisponível. Confira a conexão ou use seu e-mail."}
+}
+function account(register=false){
+  const googleArea='<section id="googleAccount"><div></div><small role="status">Carregando Google…</small></section>';
+  pop(user?"Minha conta":register?"Criar conta":"Entrar",
+    user ? `<p>${esc(user.email)}</p>${googleArea}<button class="btn" onclick="logout()">Sair</button>`
+    : `<p>${register?"Sua nova estante começa vazia. Os exemplos ficam na demonstração.":"Acesse sua estante e seu histórico de leitura."}</p>
+      ${googleArea}<div class="orEmail">ou use seu e-mail</div>
+      <form onsubmit="event.preventDefault();login(this,${register})">
+      <label for="email">E-mail</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="voce@exemplo.com">
+      <label for="password">Senha</label><input id="password" name="password" type="password" required minlength="8" autocomplete="${register?'new-password':'current-password'}" placeholder="Mínimo de 8 caracteres">
+      <button class="btn">${register?"Criar conta":"Entrar"}</button></form>
+      <button class="link" onclick="account(${!register})">${register?"Já tenho conta":"Criar conta"}</button>`);
+  showGoogle(register);
 }
 async function login(f, register) {
   let res = await fetch("/account", {

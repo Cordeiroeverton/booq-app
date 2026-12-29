@@ -1,3 +1,4 @@
+if (require("node:fs").existsSync(".env")) process.loadEnvFile(".env");
 const express = require("express"),
   { rateLimit } = require("express-rate-limit"),
   crypto = require("node:crypto"),
@@ -10,11 +11,29 @@ db.exec(
 );
 app.use(express.static("public"), express.json({ limit: "2mb" }));
 require("./catalog.cjs")(app, rateLimit);
+function startSession(req,res,email){
+    let id = crypto.randomUUID();
+    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+      id,
+      email,
+      Date.now() + 2592000000,
+    );
+    res
+      .cookie("sid", id, {
+        httpOnly: true,
+        sameSite: "strict",
+        secure: req.secure || req.headers["x-forwarded-proto"] === "https",
+        maxAge: 2592000000,
+      })
+      .sendStatus(200);
+}
+require("./google.cjs")(app,db,rateLimit,startSession);
 app.post(
   "/account",
   rateLimit({ windowMs: 60000, limit: 15 }),
   async (req, res) => {
-    const { email, password, register } = req.body;
+    const {password, register} = req.body || {};
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
     if (
       typeof email != "string" ||
       !/^\S+@\S+\.\S+$/.test(email) ||
@@ -36,22 +55,9 @@ app.post(
           .run(email, salt, hash).changes
       )
         return res.sendStatus(409);
-    } else if (!u || !crypto.timingSafeEqual(u.hash, hash))
+    } else if (!u?.hash || !crypto.timingSafeEqual(u.hash, hash))
       return res.sendStatus(401);
-    let id = crypto.randomUUID();
-    db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-      id,
-      email,
-      Date.now() + 2592000000,
-    );
-    res
-      .cookie("sid", id, {
-        httpOnly: true,
-        sameSite: "strict",
-        secure: req.secure || req.headers["x-forwarded-proto"] === "https",
-        maxAge: 2592000000,
-      })
-      .sendStatus(200);
+    startSession(req,res,email);
   },
 );
 app.use("/data", (req, res, next) => {

@@ -695,3 +695,11 @@ dialog .shortcuts{font-size:12px;gap:4px}
 .finder input{padding:10px 5px}
 .finder button{padding:10px}
 }
+
+#googleAccount{margin:20px 0 12px;text-align:center}
+#googleAccount>div{display:flex;justify-content:center}
+#googleAccount small:not(:empty){display:block;margin-top:10px}
+#googleAccount summary{border:1px solid #555564;border-radius:30px;padding:12px;cursor:pointer;font-weight:600;font-size:14px}
+#googleAccount details p{font-size:13px}
+.orEmail{display:flex;align-items:center;gap:10px;color:#c2bfd0;font-size:13px;margin:16px 0}
+.orEmail:before,.orEmail:after{content:"";height:1px;background:#41414c;flex:1}
